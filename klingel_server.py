@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Klingel-Dashboard Brume 2  –  v4.5.0
+Klingel-Dashboard Brume 2  –  v4.5.1
 ====================================
 
 Laeuft auf einem GL.iNet Brume 2 (GL-MT2500, OpenWrt) im Autostart und stellt bereit:
@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
 APP_NAME = "Klingel-Dashboard Brume 2"
-APP_VERSION = "4.5.0"
+APP_VERSION = "4.5.1"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("KLINGEL_CONFIG") or os.path.join(BASE_DIR, "config.ini")
@@ -1682,8 +1682,44 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         self.do_GET()
 
+    def _app_icon(self):
+        """App-Symbole und Web-App-Manifest (Home-Bildschirm). Ohne Anmeldung, da iOS beim
+        Abholen des Symbols keine Zugangsdaten mitsendet. True = beantwortet."""
+        p = self._route()
+        name = "dashboard%d" % self.server.site if self.server.role == "site" else "setup"
+        files = {"/apple-touch-icon.png": "apple-touch-icon", "/apple-touch-icon-precomposed.png": "apple-touch-icon",
+                 "/icon-192.png": "icon-192", "/icon-512.png": "icon-512",
+                 "/favicon.png": "favicon", "/favicon.ico": "favicon"}
+        if p in files:
+            path = os.path.join(WEB_DIR, "icons", "%s-%s.png" % (name, files[p]))
+            try:
+                with open(path, "rb") as fh:
+                    data = fh.read()
+            except OSError:
+                self._send(204, b"")
+                return True
+            self._send(200, data, "image/png", extra={"Cache-Control": "public, max-age=86400"})
+            return True
+        if p == "/manifest.webmanifest":
+            if self.server.role == "site":
+                title = site_title(self.server.site)
+                full = "Klingel – %s" % title
+            else:
+                title, full = "Einrichtung", "Klingel – Einrichtung"
+            man = {"name": full, "short_name": title[:12], "start_url": "/", "scope": "/",
+                   "display": "standalone", "orientation": "any",
+                   "background_color": "#0a0c0f", "theme_color": "#0a0c0f",
+                   "icons": [{"src": "/icon-192.png?v=" + APP_VERSION, "sizes": "192x192", "type": "image/png"},
+                             {"src": "/icon-512.png?v=" + APP_VERSION, "sizes": "512x512", "type": "image/png"},
+                             {"src": "/apple-touch-icon.png?v=" + APP_VERSION, "sizes": "180x180", "type": "image/png"}]}
+            self._send(200, json.dumps(man, ensure_ascii=False), "application/manifest+json; charset=utf-8")
+            return True
+        return False
+
     def do_GET(self):
         try:
+            if self._app_icon():
+                return
             if self.server.role == "site":
                 self._site_get(self.server.site)
             else:
@@ -1735,8 +1771,6 @@ class Handler(BaseHTTPRequestHandler):
                                "wetter": weather_public(), "boot": BOOT_ID, "t": round(time.time(), 2)})
         if p in ("/api/press", "/api/release", "/mqtt/press", "/mqtt/release"):
             return self._site_post(n)
-        if p == "/favicon.ico":
-            return self._send(204, b"")
         self._send(404, "Nicht gefunden")
 
     def _site_post(self, n):
@@ -1809,8 +1843,6 @@ class Handler(BaseHTTPRequestHandler):
         if m:
             cam = CAMERAS.get(int(m.group(1) or 1)) or CAMERAS[1]
             return self._mjpeg(cam) if m.group(2) == "stream.mjpg" else self._snapshot(cam)
-        if p == "/favicon.ico":
-            return self._send(204, b"")
         self._send(404, "Nicht gefunden")
 
     def _setup_post(self):

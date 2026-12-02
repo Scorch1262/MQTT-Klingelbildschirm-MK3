@@ -1,6 +1,6 @@
 # Klingel-Dashboard Brume 2
 
-**Version 4.5.0** · Klingel-Dashboard mit Kamerabild und MQTT-Türöffner für den
+**Version 4.5.1** · Klingel-Dashboard mit Kamerabild und MQTT-Türöffner für den
 **GL.iNet Brume 2 (GL-MT2500)**, angezeigt dauerhaft auf zwei iPads.
 
 ![Klingel-Dashboard auf dem iPad: Kamerabild links, Klingel-Monitor, Öffner-Taste und Ereignis-Log rechts](docs/dashboard.png)
@@ -29,10 +29,10 @@ Nur Python-Standardbibliothek – keine zusätzlichen Python-Pakete nötig.
 
 ## Installation
 
-1. `klingel-dashboard-brume2_v4.5.0.sh` per WinSCP oder `scp -O` nach `/root/` auf die Brume kopieren.
+1. `klingel-dashboard-brume2_v4.5.1.sh` per WinSCP oder `scp -O` nach `/root/` auf die Brume kopieren.
 2. Per SSH als `root` ausführen:
    ```
-   sh /root/klingel-dashboard-brume2_v4.5.0.sh
+   sh /root/klingel-dashboard-brume2_v4.5.1.sh
    ```
 3. Einrichtung öffnen: `http://<IP-der-Brume>:8083`
    → Broker, Öffner-Topics, Kamera-URL und Ort für die Außentemperatur eintragen → **Kamera mit diesen Werten testen** → **Speichern & Neustart**.
@@ -43,7 +43,7 @@ Firewall frei. Ein Update funktioniert genauso; die `config.ini` bleibt erhalten
 
 ## Auf den iPads
 
-1. `http://<IP-der-Brume>:8081` bzw. `:8082` in Safari öffnen → Teilen → **Zum Home-Bildschirm**.
+1. `http://<IP-der-Brume>:8081` bzw. `:8082` in Safari öffnen → Teilen → **Zum Home-Bildschirm**. Die Seite erscheint mit eigenem Symbol (Klingel 1 / Klingel 2) und dem Dashboard-Titel als Namen.
 2. Automatische Sperre auf **Nie**, iPad am Netzteil, optional **Geführter Zugriff**.
 3. Nach dem Öffnen einmal auf **„Klingelton einschalten“** tippen – Safari erlaubt Ton erst
    nach einer Berührung. Der Punkt **AUDIO** wird grün.

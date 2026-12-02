@@ -1,6 +1,6 @@
 #!/bin/sh
 # ════════════════════════════════════════════════════════════════════
-#  Klingel-Dashboard Brume 2 – Installer v4.5.0
+#  Klingel-Dashboard Brume 2 – Installer v4.5.1
 #  für GL.iNet Brume 2 (GL-MT2500, OpenWrt / GL-Firmware 4.x)
 #
 #  Alles liegt danach in EINEM Ordner:  /root/Klingel-Dashboard
@@ -12,7 +12,7 @@
 #  Mehrfach ausführbar (Update). Eine vorhandene config.ini bleibt erhalten.
 # ════════════════════════════════════════════════════════════════════
 
-VERSION="4.5.0"
+VERSION="4.5.1"
 APP_DIR=${KLINGEL_APP_DIR:-/root/Klingel-Dashboard}
 INIT=${KLINGEL_INIT:-/etc/init.d/klingel-dashboard}
 OLD_DIR=/root/Klingel-Dashboard-Brume2          # Ordnername von v4.0.0
@@ -65,6 +65,7 @@ say "Programm nach $APP_DIR kopieren"
 if [ "$SRC_DIR" != "$APP_DIR" ]; then
 	cp "$SRC_DIR/klingel_server.py" "$APP_DIR/" || die "Kopieren fehlgeschlagen"
 	cp "$SRC_DIR/web/"*.html "$APP_DIR/web/"
+	mkdir -p "$APP_DIR/web/icons" && cp "$SRC_DIR/web/icons/"*.png "$APP_DIR/web/icons/" 2>/dev/null
 	cp "$SRC_DIR/files/"* "$APP_DIR/files/"
 	for f in ANLEITUNG.md README.md VERSION install.sh uninstall.sh; do
 		[ -f "$SRC_DIR/$f" ] && cp "$SRC_DIR/$f" "$APP_DIR/"

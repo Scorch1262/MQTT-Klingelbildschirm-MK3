@@ -1,4 +1,4 @@
-# Klingel-Dashboard Brume 2 – v4.5.0
+# Klingel-Dashboard Brume 2 – v4.5.1
 
 Klingel-Dashboard für den **GL.iNet Brume 2 (GL-MT2500)**. Es läuft im Autostart der
 Brume und ersetzt den PC (v2.x) bzw. das RP2350-Board (v3.x):
@@ -42,15 +42,15 @@ Kommt im Browser trotzdem kein Video an, wechselt das Dashboard automatisch auf
 
 ## Installation
 
-1. Die Datei `klingel-dashboard-brume2_v4.5.0.sh` auf die Brume kopieren,
+1. Die Datei `klingel-dashboard-brume2_v4.5.1.sh` auf die Brume kopieren,
    z. B. mit WinSCP (Protokoll SCP, Benutzer `root`) nach `/root/` oder per
    ```
-   scp -O klingel-dashboard-brume2_v4.5.0.sh root@<IP-der-Brume>:/root/
+   scp -O klingel-dashboard-brume2_v4.5.1.sh root@<IP-der-Brume>:/root/
    ```
 2. Per SSH auf der Brume anmelden und starten:
    ```
    ssh root@<IP-der-Brume>
-   sh /root/klingel-dashboard-brume2_v4.5.0.sh
+   sh /root/klingel-dashboard-brume2_v4.5.1.sh
    ```
 3. Der Installer
    * installiert bei Bedarf **python3** (`opkg`),
@@ -231,6 +231,10 @@ Die Seiten sind für den Dauerbetrieb auf einem iPad im Querformat (1024×768) a
 
 1. Seite in Safari öffnen (`http://<IP-der-Brume>:8081` bzw. `:8082`) →
    Teilen → **Zum Home-Bildschirm**. Vom Home-Bildschirm gestartet läuft sie im Vollbild.
+   Als Symbol erscheint eine orange Klingel mit **1** bzw. **2**, als Name der Titel des
+   Dashboards (z. B. „EG“); die Einrichtung (Port 8083) bekommt ein Zahnrad.
+   iOS übernimmt Symbol und Name beim Hinzufügen – war die Seite schon vorher auf dem
+   Home-Bildschirm, das alte Symbol löschen und die Seite neu hinzufügen.
 2. **Einstellungen → Anzeige & Helligkeit → Automatische Sperre → Nie**, iPad am Netzteil.
 3. **Einstellungen → Bedienungshilfen → Geführter Zugriff** einschalten und in der Seite
    dreimal die Home-Taste drücken – dann bleibt das iPad fest auf dem Dashboard.
@@ -286,6 +290,11 @@ ist. Für Ton bei gesperrtem iPad: Lautlos-Schalter aus, Seite im Vordergrund la
 ---
 
 ## Versionsverlauf
+
+* **v4.5.1** – App-Symbole für den Home-Bildschirm
+  * eigenes Symbol je Seite (Klingel 1, Klingel 2, Zahnrad für die Einrichtung),
+    Name = Dashboard-Titel, Web-App-Manifest, Favicon
+  * Symbole auch bei Admin-Passwort abrufbar (iOS sendet dafür keine Anmeldung)
 
 * **v4.5.0** – Aktivitäten-Protokoll in der Einrichtung
   * alle Aktivitäten seit dem Start: Klingel, Bewegung (Beginn/Ende), Türöffner,
