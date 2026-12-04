@@ -1,4 +1,4 @@
-# Klingel-Dashboard Brume 2 – v4.6.0
+# Klingel-Dashboard Brume 2 – v4.6.1
 
 Klingel-Dashboard für den **GL.iNet Brume 2 (GL-MT2500)**. Es läuft im Autostart der
 Brume und ersetzt den PC (v2.x) bzw. das RP2350-Board (v3.x):
@@ -42,15 +42,15 @@ Kommt im Browser trotzdem kein Video an, wechselt das Dashboard automatisch auf
 
 ## Installation
 
-1. Die Datei `klingel-dashboard-brume2_v4.6.0.sh` auf die Brume kopieren,
+1. Die Datei `klingel-dashboard-brume2_v4.6.1.sh` auf die Brume kopieren,
    z. B. mit WinSCP (Protokoll SCP, Benutzer `root`) nach `/root/` oder per
    ```
-   scp -O klingel-dashboard-brume2_v4.6.0.sh root@<IP-der-Brume>:/root/
+   scp -O klingel-dashboard-brume2_v4.6.1.sh root@<IP-der-Brume>:/root/
    ```
 2. Per SSH auf der Brume anmelden und starten:
    ```
    ssh root@<IP-der-Brume>
-   sh /root/klingel-dashboard-brume2_v4.6.0.sh
+   sh /root/klingel-dashboard-brume2_v4.6.1.sh
    ```
 3. Der Installer
    * installiert bei Bedarf **python3** (`opkg`),
@@ -164,7 +164,6 @@ alle 2 Sekunden:
 | Kategorie | Einträge |
 |---|---|
 | Klingel | welches Dashboard geklingelt hat und über welches Topic (auch Testklingeln) |
-| Bewegung | Bewegung erkannt (Bereich, Anteil am Bild) und beendet (Dauer) |
 | Türöffner | gedrückt (Dashboard, iPad-Adresse) und losgelassen (Haltedauer); Warnung, wenn MQTT getrennt war |
 | Kamera | Bild läuft, Fehler, abgeschaltet; Umschalten auf Kamera 1/2 an den iPads |
 | MQTT | verbunden, getrennt, Verbindungsfehler |
@@ -177,8 +176,8 @@ Das Protokoll liegt nur im Arbeitsspeicher (max. 5000 Einträge, schont den Flas
 nach jedem Neustart des Dienstes – auch nach „Speichern & Neustart“ – von vorn. Das dauerhafte
 technische Protokoll bleibt `logs/klingel.log`.
 
-Bewegung wird nur erkannt, solange die primäre Kamera läuft, also ein Dashboard sie anzeigt
-oder „Kamera dauerhaft abrufen“ eingeschaltet ist.
+Bewegungen erscheinen bewusst **nicht** im Protokoll (und auch nicht in `logs/klingel.log`) –
+sie werden nur als rote Rahmen im Kamerabild angezeigt.
 
 ## Klingel-Bilder
 
@@ -310,6 +309,9 @@ ist. Für Ton bei gesperrtem iPad: Lautlos-Schalter aus, Seite im Vordergrund la
 ---
 
 ## Versionsverlauf
+
+* **v4.6.1** – Bewegungen werden nicht mehr ins Aktivitäten-Protokoll geschrieben
+  (die roten Rahmen im Kamerabild bleiben)
 
 * **v4.6.0** – Klingel-Bilder
   * bei jedem Klingeln (beide Dashboards) je ein Bild beider Kameras speichern

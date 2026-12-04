@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Klingel-Dashboard Brume 2  –  v4.6.0
+Klingel-Dashboard Brume 2  –  v4.6.1
 ====================================
 
 Laeuft auf einem GL.iNet Brume 2 (GL-MT2500, OpenWrt) im Autostart und stellt bereit:
@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
 APP_NAME = "Klingel-Dashboard Brume 2"
-APP_VERSION = "4.6.0"
+APP_VERSION = "4.6.1"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("KLINGEL_CONFIG") or os.path.join(BASE_DIR, "config.ini")
@@ -86,7 +86,7 @@ EVENT_LOCK = threading.Lock()
 EVENT_SEQ = [0]
 EVENT_COUNT = collections.Counter()           # je Kategorie seit Start (auch herausgefallene)
 EVENT_CATS = {
-    "klingel": "Klingel", "bewegung": "Bewegung", "oeffner": "Türöffner", "kamera": "Kamera",
+    "klingel": "Klingel", "oeffner": "Türöffner", "kamera": "Kamera",
     "mqtt": "MQTT", "audio": "Audio/iPad", "wetter": "Wetter", "system": "System",
 }
 
@@ -2228,14 +2228,11 @@ def validate_settings(data):
 
 
 class ActivityMonitor(threading.Thread):
-    """Beobachtet Kameras und Bewegungserkennung und schreibt Zustandswechsel ins Protokoll."""
+    """Beobachtet die Kameras und schreibt Zustandswechsel ins Protokoll."""
 
     def __init__(self):
         threading.Thread.__init__(self, daemon=True, name="aktivitaet")
         self.cam_state = {}
-        self.motion_on = False
-        self.motion_start = 0.0
-        self.motion_area = 0.0
 
     def run(self):
         while True:
@@ -2259,35 +2256,7 @@ class ActivityMonitor(threading.Thread):
                     event("kamera", "%s: %s" % (name, st["msg"] or "Fehler"), "err")
                 elif st["state"] == "ruht" and old is not None and old[0] == "laeuft":
                     event("kamera", "%s: abgeschaltet (kein Dashboard zeigt sie an)" % name)
-        cam = CAMERAS.get(1)
-        boxes = cam.status().get("boxes") if cam else None
-        now = time.time()
-        if boxes:
-            area = sum(b[2] * b[3] for b in boxes)
-            if not self.motion_on:
-                self.motion_on, self.motion_start, self.motion_area = True, now, area
-                b = max(boxes, key=lambda x: x[2] * x[3])
-                event("bewegung", "Bewegung erkannt (%s, %d %% des Bildes)" % (
-                    where(b[0] + b[2] / 2, b[1] + b[3] / 2), round(area * 100)), "warn")
-            self.motion_area = max(self.motion_area, area)
-        elif self.motion_on:
-            self.motion_on = False
-            hold = CFG["bewegung.haltezeit_s"]
-            event("bewegung", "Bewegung beendet – Dauer %d s (inkl. %d s Haltezeit), max. %d %% des Bildes" % (
-                round(now - self.motion_start), hold, round(self.motion_area * 100)))
-
-
-def where(x, y):
-    v = "oben" if y < 0.34 else ("unten" if y > 0.66 else "Mitte")
-    h = "links" if x < 0.34 else ("rechts" if x > 0.66 else "Mitte")
-    if v == "Mitte" and h == "Mitte":
-        return "Bildmitte"
-    if v == "Mitte":
-        return h
-    if h == "Mitte":
-        return v
-    return "%s %s" % (v, h)
-
+        # Bewegungen werden bewusst nicht protokolliert (nur rote Rahmen im Bild)
 
 def system_status():
     return {
