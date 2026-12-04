@@ -1,4 +1,4 @@
-# Klingel-Dashboard Brume 2 – v4.5.1
+# Klingel-Dashboard Brume 2 – v4.6.0
 
 Klingel-Dashboard für den **GL.iNet Brume 2 (GL-MT2500)**. Es läuft im Autostart der
 Brume und ersetzt den PC (v2.x) bzw. das RP2350-Board (v3.x):
@@ -42,15 +42,15 @@ Kommt im Browser trotzdem kein Video an, wechselt das Dashboard automatisch auf
 
 ## Installation
 
-1. Die Datei `klingel-dashboard-brume2_v4.5.1.sh` auf die Brume kopieren,
+1. Die Datei `klingel-dashboard-brume2_v4.6.0.sh` auf die Brume kopieren,
    z. B. mit WinSCP (Protokoll SCP, Benutzer `root`) nach `/root/` oder per
    ```
-   scp -O klingel-dashboard-brume2_v4.5.1.sh root@<IP-der-Brume>:/root/
+   scp -O klingel-dashboard-brume2_v4.6.0.sh root@<IP-der-Brume>:/root/
    ```
 2. Per SSH auf der Brume anmelden und starten:
    ```
    ssh root@<IP-der-Brume>
-   sh /root/klingel-dashboard-brume2_v4.5.1.sh
+   sh /root/klingel-dashboard-brume2_v4.6.0.sh
    ```
 3. Der Installer
    * installiert bei Bedarf **python3** (`opkg`),
@@ -180,6 +180,23 @@ technische Protokoll bleibt `logs/klingel.log`.
 Bewegung wird nur erkannt, solange die primäre Kamera läuft, also ein Dashboard sie anzeigt
 oder „Kamera dauerhaft abrufen“ eingeschaltet ist.
 
+## Klingel-Bilder
+
+Bei jedem Klingeln – egal ob Dashboard 1 oder 2 – speichert die Brume **je ein Bild beider
+Kameras**. Die letzten **10 Klingel-Ereignisse** bleiben erhalten, ältere werden samt Bildern
+automatisch gelöscht. Die Bilder liegen in `/root/Klingel-Dashboard/klingelbilder/` und
+überstehen Neustarts und Updates.
+
+* Anzeigen: Einrichtungsseite (Port 8083) → Karte **„Klingel-Bilder · letzte Ereignisse“**.
+  Antippen vergrößert ein Bild, mit ‹ › blättert man durch alle.
+* Ein Ereignis einzeln oder alle löschen geht direkt in der Karte.
+* Ein- und ausschalten sowie die Anzahl (1–50) ebenfalls dort, danach „Speichern & Neustart“.
+* Wird am selben Dashboard innerhalb von 10 s mehrmals geklingelt, zählt das als ein Ereignis.
+* Läuft eine Kamera gerade nicht (niemand schaut zu), startet die Brume sie für das Bild;
+  das Bild ist dann ein paar Sekunden nach dem Klingeln entstanden.
+* Mit Admin-Passwort sind die Bilder nur nach Anmeldung sichtbar.
+* Zum Ausprobieren bei einem Dashboard auf **Test** drücken.
+
 ## Zweite Kamera und Bewegungsmarkierung
 
 **Sekundäre Kamera:** In der Einrichtung (Karte „Sekundäre Kamera“) einen zweiten RTSP-Stream
@@ -286,10 +303,18 @@ ist. Für Ton bei gesperrtem iPad: Lautlos-Schalter aus, Seite im Vordergrund la
 | `POST /api/test_cam` | Kamera einmalig testen |
 | `POST /api/test_bell` | Testklingeln (ohne MQTT) |
 | `GET /cam/snapshot.jpg` | Vorschaubild |
+| `GET /api/klingelbilder` | gespeicherte Klingel-Ereignisse (JSON) |
+| `GET /klingelbilder/<id>_<kamera>.jpg` | Bild eines Ereignisses |
+| `POST /api/klingelbilder/loeschen` | `{"id": "…"}` = ein Ereignis, `{}` = alle löschen |
 
 ---
 
 ## Versionsverlauf
+
+* **v4.6.0** – Klingel-Bilder
+  * bei jedem Klingeln (beide Dashboards) je ein Bild beider Kameras speichern
+  * die letzten 10 Ereignisse bleiben (einstellbar 1–50), auch nach Neustart
+  * Anzeige in der Einrichtung mit Vergrößerung, Blättern und Löschen
 
 * **v4.5.1** – App-Symbole für den Home-Bildschirm
   * eigenes Symbol je Seite (Klingel 1, Klingel 2, Zahnrad für die Einrichtung),

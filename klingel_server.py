@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Klingel-Dashboard Brume 2  –  v4.5.1
+Klingel-Dashboard Brume 2  –  v4.6.0
 ====================================
 
 Laeuft auf einem GL.iNet Brume 2 (GL-MT2500, OpenWrt) im Autostart und stellt bereit:
@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
 APP_NAME = "Klingel-Dashboard Brume 2"
-APP_VERSION = "4.5.1"
+APP_VERSION = "4.6.0"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("KLINGEL_CONFIG") or os.path.join(BASE_DIR, "config.ini")
@@ -190,6 +190,12 @@ def build_schema():
         _f("bewegung", "empfindlichkeit", "int", 5, "Empfindlichkeit (1 = nur starke, 10 = schon kleine Bewegungen)",
            min=1, max=10),
     ]
+    s += [
+        _f("klingelbilder", "aktiv", "bool", True, "Beim Klingeln Bilder beider Kameras speichern",
+           "egal welches Dashboard klingelt; liegen im Ordner klingelbilder/ und bleiben nach einem Neustart erhalten"),
+        _f("klingelbilder", "anzahl", "int", 10, "Anzahl gespeicherter Klingel-Ereignisse",
+           "ältere Ereignisse und ihre Bilder werden automatisch gelöscht", min=1, max=50),
+    ]
     for n in range(1, NUM_SITES + 1):
         sec = "dashboard%d" % n
         s += [
@@ -217,6 +223,7 @@ SECTION_TITLES = {
     "kamera2": "Sekundäre Kamera (per Tippen aufs Bild umschalten)",
     "bewegung": "Bewegungsmarkierung (primäre Kamera)",
     "wetter": "Außentemperatur",
+    "klingelbilder": "Klingel-Bilder",
 }
 for _n in range(1, NUM_SITES + 1):
     SECTION_TITLES["dashboard%d" % _n] = "Dashboard %d" % _n
@@ -641,6 +648,7 @@ def ring(site, bell, reason):
     log("KLINGEL", "Dashboard %d / Klingel %d (%s)" % (site, bell, reason))
     title = CFG.get("dashboard%d.titel" % site) or ("Dashboard %d" % site)
     event("klingel", "%s klingelt (%s)" % (title, reason), "warn")
+    threading.Thread(target=capture_ring, args=(site, title, reason), daemon=True, name="klingelbild").start()
 
 
 def on_mqtt_message(topic, payload):
@@ -1255,6 +1263,174 @@ def cam_by_query(q):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
+#   Klingel-Bilder: beim Klingeln je ein Bild beider Kameras, die letzten N bleiben
+# ═══════════════════════════════════════════════════════════════════════════
+
+SNAP_DIR = os.environ.get("KLINGEL_BILDER") or os.path.join(os.path.dirname(os.path.abspath(CONFIG_PATH)),
+                                                            "klingelbilder")
+SNAP_INDEX = os.path.join(SNAP_DIR, "index.json")
+SNAP_LOCK = threading.Lock()
+SNAPS = []              # neuestes zuerst: {"id","t","site","title","reason","cams":{"1":{...},"2":{...}}}
+SNAP_REV = [0]          # ändert sich bei jeder Änderung -> Einrichtungsseite lädt neu
+SNAP_LAST = {}          # site -> Zeitpunkt der letzten Aufnahme (Entprellen)
+SNAP_DEBOUNCE_S = 10.0  # mehrfaches Klingeln am selben Dashboard innerhalb dieser Zeit = ein Ereignis
+SNAP_FRESH_S = 2.0      # so alt darf ein vorhandenes Livebild sein
+SNAP_WAIT_S = 25.0      # so lange auf ein Bild warten, wenn die Kamera erst starten muss
+
+
+def snaps_load():
+    try:
+        with open(SNAP_INDEX, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        items = [e for e in data.get("items", []) if isinstance(e, dict) and e.get("id")]
+    except (OSError, ValueError):
+        items = []
+    for e in items:                       # Aufnahmen, die ein Neustart unterbrochen hat
+        for c in e.get("cams", {}).values():
+            if c.get("state") == "warte":
+                c.update({"state": "fehler", "err": "Aufnahme durch Neustart unterbrochen"})
+    with SNAP_LOCK:
+        SNAPS[:] = items
+        SNAP_REV[0] += 1
+    snaps_prune()
+    if items:
+        log("BILDER", "%d Klingel-Ereignisse mit Bildern geladen" % len(items))
+
+
+def snaps_save_locked():
+    os.makedirs(SNAP_DIR, exist_ok=True)
+    tmp = SNAP_INDEX + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump({"items": SNAPS}, fh, ensure_ascii=False)
+    os.replace(tmp, SNAP_INDEX)
+
+
+def snaps_prune():
+    """Nur die letzten N Ereignisse behalten, verwaiste Bilddateien löschen."""
+    keep_n = max(1, int(CFG["klingelbilder.anzahl"]))
+    with SNAP_LOCK:
+        changed = len(SNAPS) > keep_n
+        del SNAPS[keep_n:]
+        keep = set()
+        for e in SNAPS:
+            for n in e.get("cams", {}):
+                keep.add("%s_%s.jpg" % (e["id"], n))
+        if changed:
+            try:
+                snaps_save_locked()
+            except OSError as ex:
+                log("BILDER", "Index nicht gespeichert: %s" % ex)
+            SNAP_REV[0] += 1
+    try:
+        names = os.listdir(SNAP_DIR)
+    except OSError:
+        return
+    for name in names:
+        if name.endswith(".jpg") and name not in keep:
+            try:
+                os.remove(os.path.join(SNAP_DIR, name))
+            except OSError:
+                pass
+
+
+def snap_grab(cam):
+    """Aktuelles Bild einer Kamera; startet sie bei Bedarf. -> (jpeg|None, fehlertext)"""
+    t0 = time.time()
+    if cam.frame is not None and t0 - cam.frame_time < SNAP_FRESH_S:
+        return cam.frame, ""
+    last = cam.frame_id
+    while time.time() - t0 < SNAP_WAIT_S:
+        cam.demand()                      # Kamera starten bzw. am Laufen halten
+        frame, fid_ = cam.wait_frame(last, 1.0)
+        if frame is not None:
+            if cam.frame_time >= t0 - 0.5:
+                return frame, ""
+            last = fid_
+    return None, cam.message or "kein Bild innerhalb von %d s" % SNAP_WAIT_S
+
+
+def capture_ring(site, title, reason):
+    if not CFG["klingelbilder.aktiv"] or not CAMERAS:
+        return
+    now = time.time()
+    with SNAP_LOCK:
+        if now - SNAP_LAST.get(site, 0) < SNAP_DEBOUNCE_S:
+            return
+        SNAP_LAST[site] = now
+        sid = "%d" % int(now * 1000)
+        while any(e["id"] == sid for e in SNAPS):
+            sid = str(int(sid) + 1)
+        cams = [(n, c) for n, c in sorted(CAMERAS.items())
+                if c.cfg["kamera_typ"] != "aus" and c.cfg["kamera_url"].strip()]
+        entry = {"id": sid, "t": round(now, 1), "site": site, "title": title, "reason": reason,
+                 "cams": dict((str(n), {"state": "warte"}) for n, _ in cams)}
+        SNAPS.insert(0, entry)
+        SNAP_REV[0] += 1
+    if not cams:
+        log("BILDER", "keine Kamera eingerichtet – nur Zeitpunkt gespeichert")
+
+    def one(n, cam):
+        jpg, err = snap_grab(cam)
+        res = {"state": "fehler", "err": err}
+        if jpg:
+            try:
+                os.makedirs(SNAP_DIR, exist_ok=True)
+                path = os.path.join(SNAP_DIR, "%s_%d.jpg" % (sid, n))
+                with open(path + ".tmp", "wb") as fh:
+                    fh.write(jpg)
+                os.replace(path + ".tmp", path)
+                w, h = jpeg_size(jpg)
+                res = {"state": "ok", "w": w, "h": h, "dt": round(cam.frame_time - now, 1)}
+            except OSError as ex:
+                res = {"state": "fehler", "err": "Speichern fehlgeschlagen: %s" % ex}
+        with SNAP_LOCK:
+            entry["cams"][str(n)] = res
+            SNAP_REV[0] += 1
+
+    ths = [threading.Thread(target=one, args=(n, c), daemon=True) for n, c in cams]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join()
+    with SNAP_LOCK:
+        try:
+            snaps_save_locked()
+        except OSError as ex:
+            log("BILDER", "Index nicht gespeichert: %s" % ex)
+        res = entry["cams"]
+    snaps_prune()
+    ok = [n for n in sorted(res) if res[n]["state"] == "ok"]
+    bad = ["Kamera %s: %s" % (n, res[n].get("err", "")) for n in sorted(res) if res[n]["state"] != "ok"]
+    if ok:
+        event("klingel", "%s: Bild%s von Kamera %s gespeichert" % (title, "er" if len(ok) > 1 else "",
+                                                                   " und ".join(ok)), "ok")
+    for b in bad:
+        event("klingel", "%s: kein Klingel-Bild – %s" % (title, b), "err")
+    log("BILDER", "Ereignis %s (%s): ok=%s %s" % (sid, title, ",".join(ok) or "-", "; ".join(bad)))
+
+
+def snaps_public():
+    with SNAP_LOCK:
+        return {"rev": SNAP_REV[0], "aktiv": bool(CFG["klingelbilder.aktiv"]),
+                "max": int(CFG["klingelbilder.anzahl"]), "items": json.loads(json.dumps(SNAPS))}
+
+
+def snaps_delete(sid=None):
+    with SNAP_LOCK:
+        if sid:
+            SNAPS[:] = [e for e in SNAPS if e["id"] != sid]
+        else:
+            del SNAPS[:]
+            SNAP_LAST.clear()
+        try:
+            snaps_save_locked()
+        except OSError as ex:
+            log("BILDER", "Index nicht gespeichert: %s" % ex)
+        SNAP_REV[0] += 1
+    snaps_prune()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
 #   Außentemperatur (Open-Meteo)
 # ═══════════════════════════════════════════════════════════════════════════
 
@@ -1839,6 +2015,16 @@ class Handler(BaseHTTPRequestHandler):
                                "start": round(START_TIME, 1), "boot": BOOT_ID, "now": round(time.time(), 1)})
         if p == "/api/status":
             return self._json(system_status())
+        if p == "/api/klingelbilder":
+            return self._json(snaps_public())
+        m = re.match(r"^/klingelbilder/(\d+)_(\d)\.jpg$", p)
+        if m:
+            try:
+                with open(os.path.join(SNAP_DIR, "%s_%s.jpg" % (m.group(1), m.group(2))), "rb") as fh:
+                    data = fh.read()
+            except OSError:
+                return self._send(404, "Bild nicht vorhanden")
+            return self._send(200, data, "image/jpeg", extra={"Cache-Control": "private, max-age=31536000"})
         m = re.match(r"^/cam(?:/(\d+))?/(stream\.mjpg|snapshot\.jpg)$", p)
         if m:
             cam = CAMERAS.get(int(m.group(1) or 1)) or CAMERAS[1]
@@ -1898,6 +2084,13 @@ class Handler(BaseHTTPRequestHandler):
                 ring(n, b, "Test")
                 return self._json({"ok": True})
             return self._json({"ok": False}, 400)
+        if p == "/api/klingelbilder/loeschen":
+            sid = str(data.get("id") or "")
+            if sid and not sid.isdigit():
+                return self._json({"ok": False}, 400)
+            snaps_delete(sid or None)
+            event("klingel", "Klingel-Bilder gelöscht (%s)" % ("ein Ereignis" if sid else "alle"))
+            return self._json({"ok": True})
         if p == "/api/restart":
             self._json({"ok": True})
             schedule_restart()
@@ -2270,6 +2463,7 @@ def main():
     threading.Thread(target=encode_doorbell, daemon=True).start()
 
     WeatherThread().start()
+    snaps_load()
     CAMERAS[1] = Camera(1, "kamera")
     CAMERAS[2] = Camera(2, "kamera2")
     for c in CAMERAS.values():
