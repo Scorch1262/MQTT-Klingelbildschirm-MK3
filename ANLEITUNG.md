@@ -1,4 +1,4 @@
-# Klingel-Dashboard Brume 2 – v4.6.1
+# Klingel-Dashboard Brume 2 – v4.6.2
 
 Klingel-Dashboard für den **GL.iNet Brume 2 (GL-MT2500)**. Es läuft im Autostart der
 Brume und ersetzt den PC (v2.x) bzw. das RP2350-Board (v3.x):
@@ -42,15 +42,15 @@ Kommt im Browser trotzdem kein Video an, wechselt das Dashboard automatisch auf
 
 ## Installation
 
-1. Die Datei `klingel-dashboard-brume2_v4.6.1.sh` auf die Brume kopieren,
+1. Die Datei `klingel-dashboard-brume2_v4.6.2.sh` auf die Brume kopieren,
    z. B. mit WinSCP (Protokoll SCP, Benutzer `root`) nach `/root/` oder per
    ```
-   scp -O klingel-dashboard-brume2_v4.6.1.sh root@<IP-der-Brume>:/root/
+   scp -O klingel-dashboard-brume2_v4.6.2.sh root@<IP-der-Brume>:/root/
    ```
 2. Per SSH auf der Brume anmelden und starten:
    ```
    ssh root@<IP-der-Brume>
-   sh /root/klingel-dashboard-brume2_v4.6.1.sh
+   sh /root/klingel-dashboard-brume2_v4.6.2.sh
    ```
 3. Der Installer
    * installiert bei Bedarf **python3** (`opkg`),
@@ -309,6 +309,12 @@ ist. Für Ton bei gesperrtem iPad: Lautlos-Schalter aus, Seite im Vordergrund la
 ---
 
 ## Versionsverlauf
+
+* **v4.6.2** – „Geister-Klingeln“ behoben
+  * die Tonprüfung des Dashboards (alle 3 min und beim Aufwachen des Displays) spielte die
+    Klingeldatei hörbar an und verließ sich auf 0,4 s Stille am Anfang; meldete das iPad die
+    Abspielposition verspätet, war der Gong zu hören – ohne Eintrag im Protokoll oder in MQTT
+  * die Prüfung läuft jetzt stumm, echtes Klingeln schaltet den Ton immer wieder ein
 
 * **v4.6.1** – Bewegungen werden nicht mehr ins Aktivitäten-Protokoll geschrieben
   (die roten Rahmen im Kamerabild bleiben)
