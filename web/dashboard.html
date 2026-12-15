@@ -67,6 +67,42 @@ header h1 span.acc { color: #ff9142; }
 
 /* ── Layout ── */
 .layout { position: absolute; top: 52px; left: 0; right: 0; bottom: 0; }
+body.has-strip .layout { bottom: 88px; }
+
+/* ── Bildstreifen: primäre Kamera der letzten 20 Klingel-Ereignisse ── */
+.strip { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; display: none;
+  border-top: 1px solid #242a33; background: #0d1014; }
+body.has-strip .strip { display: block; }
+.strip-lbl { position: absolute; left: 0; top: 0; bottom: 0; width: 34px; border-right: 1px solid #242a33; }
+.strip-lbl span { position: absolute; left: 50%; top: 50%; width: 88px; margin-left: -44px; margin-top: -6px; text-align: center;
+  font-size: 9px; letter-spacing: 0.12em; color: #8891a0; text-transform: uppercase;
+  -webkit-transform: rotate(-90deg); transform: rotate(-90deg); }
+.strip-row { position: absolute; left: 34px; right: 0; top: 0; bottom: 0; overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch; white-space: nowrap; padding: 8px 4px 0 8px; }
+.strip-row::-webkit-scrollbar { display: none; }
+.thumb { display: inline-block; vertical-align: top; position: relative; width: 112px; height: 72px; margin-right: 8px;
+  background: #000; border: 1px solid #242a33; border-radius: 6px; overflow: hidden; cursor: pointer; }
+.thumb img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.thumb .tt { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 5px; font-size: 9px; color: #e5e8ec;
+  background: rgba(10,12,15,0.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; }
+.thumb .tt b { color: #ffb648; font-weight: 600; }
+.thumb .ph { position: absolute; top: 0; left: 0; right: 0; bottom: 18px; font-size: 9px; color: #8891a0; text-align: center; padding-top: 20px; white-space: normal; }
+.thumb .ph.bad { color: #ff5d5d; }
+.thumb.sel { border-color: #ff9142; box-shadow: 0 0 0 1px #ff9142, 0 0 10px rgba(255,145,66,0.35); }
+.strip-empty { font-size: 10px; color: #5f6876; letter-spacing: 0.05em; padding-top: 28px; }
+
+/* vergrößertes gespeichertes Bild – liegt über dem Livebild */
+.snapview { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #000; display: none; z-index: 4; }
+#snapView #snapImg { display: block; }
+.snapview img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
+.snapview .when { position: absolute; left: 12px; bottom: 10px; padding: 6px 12px; border-radius: 8px;
+  background: rgba(10,12,15,0.8); border: 1px solid #242a33; font-size: 15px; color: #e5e8ec; letter-spacing: 0.03em; }
+.snapview .when b { color: #ffb648; }
+.snapview .when span { color: #8891a0; font-size: 11px; margin-left: 8px; }
+.snapview .tag { position: absolute; top: 10px; left: 12px; font-size: 10px; letter-spacing: 0.1em; color: #0a0c0f;
+  background: #ff9142; border-radius: 20px; padding: 3px 10px; }
+.snapview .back { position: absolute; top: 10px; right: 12px; font-size: 10px; letter-spacing: 0.08em; color: #e5e8ec;
+  background: rgba(10,12,15,0.65); border: 1px solid #242a33; border-radius: 20px; padding: 3px 10px; }
 .video-panel {
   position: absolute; top: 0; left: 0; bottom: 0; width: 76%;
   padding: 12px 14px; border-right: 1px solid #242a33;
@@ -172,6 +208,11 @@ header h1 span.acc { color: #ff9142; }
   #logCard { right: 52%; height: auto; top: 124px; }
   .log { height: auto; position: absolute; top: 46px; bottom: 8px; left: 12px; right: 12px; }
 }
+@media (max-height: 560px) and (orientation: landscape) {
+  body.has-strip .layout { bottom: 70px; }
+  .strip { height: 70px; } .strip-lbl span { width: 70px; margin-left: -35px; }
+  .thumb { width: 84px; height: 54px; }
+}
 @media (max-width: 700px) and (orientation: landscape) {
   .badge, .lbl, .clock { display: none; }
 }
@@ -209,6 +250,8 @@ header h1 span.acc { color: #ff9142; }
       <div class="motion" id="motion"></div>
       <div class="cam-badge mono" id="camBadge" style="display:none">CH-01 • LIVE</div>
       <div class="cam-hint mono" id="camHint" style="display:none"></div>
+      <div class="snapview" id="snapView"><img id="snapImg" alt=""><span class="tag mono">GESPEICHERT · KLINGEL</span>
+        <span class="back mono">TIPPEN = ZURÜCK ZUM LIVEBILD</span><div class="when mono" id="snapWhen"></div></div>
       <button type="button" class="audio-banner" id="audioBanner" style="display:none">&#128266; Klingelton einschalten – hier tippen</button>
     </div>
   </div>
@@ -241,6 +284,11 @@ header h1 span.acc { color: #ff9142; }
       <div class="card-body"><div class="log mono" id="log"></div></div>
     </div>
   </div>
+</div>
+
+<div class="strip" id="strip">
+  <div class="strip-lbl"><span class="mono">Klingeln</span></div>
+  <div class="strip-row" id="stripRow"><div class="strip-empty mono">Noch keine Klingel-Bilder.</div></div>
 </div>
 
 <script>
@@ -604,6 +652,7 @@ var bellNames = {}, lastCount = null, lastBoot = null;
   }
 })();
 function ringBell(id) {
+  closeSnap('Klingel');
   var el = $('bell' + id);
   if (el) { delClass(el, 'active'); void el.offsetWidth; addClass(el, 'active'); }
   playDoorbell(String(bellNames[id] || 'Klingel'));
@@ -702,6 +751,7 @@ function switchCam(n, why) {
 $('videoCard').addEventListener('click', function (e) {
   var t = e.target;
   while (t && t !== this) { if (t.id === 'audioBanner') return; t = t.parentNode; }
+  if (snapOpen || now() - snapClosedAt < 700) return;   /* Tippen hat nur die Vergrößerung geschlossen */
   if (!CFG.cam2) return;
   switchCam(curCam === 1 ? 2 : 1, 'Tippen');
 }, false);
@@ -795,6 +845,82 @@ function wxUpdate(w) {
     (w.veraltet ? ' · Stand vor ' + w.alter_min + ' min' : '');
 }
 
+/* ═════════════ BILDSTREIFEN (letzte 20 Klingel-Ereignisse, primäre Kamera) ═════════════
+   Tippen auf ein Bild = groß anzeigen (über dem Livebild), Tippen irgendwo = zurück,
+   neues Klingeln = sofort zurück zum Livebild. Nach 2 min ohne Bedienung ebenfalls zurück. */
+var STRIP = [], stripRev = -1, stripBoot = '', snapOpen = false, snapId = '', snapClosedAt = 0, snapTimer2 = null;
+var SNAP_MAX_MS = 2 * 60 * 1000;
+function fmtWhen(t) {
+  var d = new Date(t * 1000);
+  return { d: pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear(), h: hms(d),
+           s: pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '. ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) };
+}
+function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function stripLoad() {
+  xhr('GET', '/api/klingelbilder?t=' + now(), function (d) {
+    if (!d) return;
+    STRIP = d.items || [];
+    stripRender();
+  }, function () {}, 5000);
+}
+function stripRender() {
+  var h = '', multi = false, i;
+  for (i = 0; i < STRIP.length; i++) if (STRIP[i].site !== STRIP[0].site) multi = true;
+  for (i = 0; i < STRIP.length; i++) {
+    var e = STRIP[i], w = fmtWhen(e.t);
+    h += '<div class="thumb' + (snapOpen && snapId === e.id ? ' sel' : '') + '" data-i="' + i + '">';
+    if (e.state === 'ok') h += '<img src="/klingelbilder/' + esc(e.id) + '_1.jpg" alt="">';
+    else if (e.state === 'warte') h += '<div class="ph">Bild wird<br>aufgenommen …</div>';
+    else h += '<div class="ph bad">kein Bild</div>';
+    h += '<div class="tt mono"><b>' + w.s + '</b>' + (multi ? ' ' + esc(e.title) : '') + '</div></div>';
+  }
+  if (!STRIP.length) h = '<div class="strip-empty mono">Noch keine Klingel-Bilder.</div>';
+  $('stripRow').innerHTML = h;
+  var th = $('stripRow').getElementsByTagName('div');
+  for (i = 0; i < th.length; i++) if (hasClass(th[i], 'thumb')) th[i].onclick = thumbTap;
+  if (snapOpen) {                                   /* angezeigtes Bild wurde gelöscht */
+    var still = false;
+    for (i = 0; i < STRIP.length; i++) if (STRIP[i].id === snapId && STRIP[i].state === 'ok') still = true;
+    if (!still) closeSnap('Bild gelöscht');
+  }
+}
+function thumbTap(ev) {
+  var e = STRIP[parseInt(this.getAttribute('data-i'), 10)];
+  if (!e || e.state !== 'ok') return;
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  if (snapOpen && snapId === e.id) { closeSnap('Tippen'); return; }
+  openSnap(e);
+}
+function openSnap(e) {
+  var w = fmtWhen(e.t);
+  $('snapImg').src = '/klingelbilder/' + e.id + '_1.jpg';
+  $('snapWhen').innerHTML = '<b>' + w.d + '</b> &nbsp;' + w.h + '<span>' + esc(e.title) + '</span>';
+  $('snapView').style.display = 'block';
+  $('panelLabel').innerHTML = esc(CFG.title) + ' — Gespeichertes Bild';
+  snapOpen = true; snapId = e.id;
+  stripRender();
+  if (snapTimer2) clearTimeout(snapTimer2);
+  snapTimer2 = setTimeout(function () { closeSnap('Zeit abgelaufen'); }, SNAP_MAX_MS);
+}
+function closeSnap(why) {
+  if (snapTimer2) { clearTimeout(snapTimer2); snapTimer2 = null; }
+  if (!snapOpen) return;
+  snapOpen = false; snapId = ''; snapClosedAt = now();
+  $('snapView').style.display = 'none';
+  $('panelLabel').innerHTML = esc(CFG.title) + ' — Live';
+  $('snapImg').src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  stripRender();
+}
+/* Tippen irgendwo (außer auf ein Bild im Streifen) schließt die Vergrößerung */
+function snapAnyTap(ev) {
+  if (!snapOpen) return;
+  var t = ev.target;
+  while (t && t !== document.body) { if (t.className && hasClass(t, 'thumb')) return; t = t.parentNode; }
+  closeSnap('Tippen');
+}
+document.addEventListener('touchend', snapAnyTap, true);
+document.addEventListener('click', snapAnyTap, true);
+
 /* ═════════════ STATUS-ABFRAGE ═════════════ */
 var pollFails = 0, online = null;
 function poll() {
@@ -826,6 +952,7 @@ function poll() {
     }
     if (d.cam) camUpdate(d.cam);
     if (d.wetter) wxUpdate(d.wetter);
+    if (d.kb !== undefined && (d.kb !== stripRev || d.boot !== stripBoot)) { stripRev = d.kb; stripBoot = d.boot; stripLoad(); }
     setTimeout(poll, 600);
   }, function () {
     pollFails++;
@@ -854,6 +981,7 @@ setInterval(tick, 1000); tick();
 
 /* ── Start ── */
 makeBellEl(); audioUi();
+if (CFG.strip) addClass(document.body, 'has-strip');
 addLog('SYS: Dashboard geladen v' + CFG.version);
 camLabel();
 if (CFG.cam2) addClass($('videoCard'), 'switch');

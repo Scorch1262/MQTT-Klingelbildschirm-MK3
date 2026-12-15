@@ -1,6 +1,6 @@
 # Klingel-Dashboard Brume 2
 
-**Version 4.6.2** · Klingel-Dashboard mit Kamerabild und MQTT-Türöffner für den
+**Version 4.6.3** · Klingel-Dashboard mit Kamerabild und MQTT-Türöffner für den
 **GL.iNet Brume 2 (GL-MT2500)**, angezeigt dauerhaft auf zwei iPads.
 
 ![Klingel-Dashboard auf dem iPad: Kamerabild links, Klingel-Monitor, Öffner-Taste und Ereignis-Log rechts](docs/dashboard.png)
@@ -22,7 +22,7 @@
 | **Türöffner** | „Drücken & Halten“ – beide Seiten senden denselben Befehl an denselben Broker, beim Loslassen den Loslassen-Befehl |
 | **Einrichtung** | Port **8083**: Broker, Öffner, Kamera (mit Test und Vorschau), Ports, Topics, Passwort |
 | **Aktivitäten** | Protokoll aller Ereignisse seit dem Start (Klingel, Öffner, Kamera, MQTT, Audio …; Bewegungen werden nicht protokolliert) mit Filter und Textexport |
-| **Klingel-Bilder** | Bei jedem Klingeln je ein Bild beider Kameras, die letzten 10 Ereignisse bleiben gespeichert |
+| **Klingel-Bilder** | Bei jedem Klingeln je ein Bild beider Kameras, die letzten 20 Ereignisse bleiben gespeichert; im Dashboard unten als Bildstreifen (antippen = groß) |
 | **Autostart** | läuft als Dienst auf der Brume und startet nach Stromausfall oder Absturz von selbst |
 | **Ein Ordner** | alles liegt in `/root/Klingel-Dashboard` |
 
@@ -30,10 +30,10 @@ Nur Python-Standardbibliothek – keine zusätzlichen Python-Pakete nötig.
 
 ## Installation
 
-1. `klingel-dashboard-brume2_v4.6.2.sh` per WinSCP oder `scp -O` nach `/root/` auf die Brume kopieren.
+1. `klingel-dashboard-brume2_v4.6.3.sh` per WinSCP oder `scp -O` nach `/root/` auf die Brume kopieren.
 2. Per SSH als `root` ausführen:
    ```
-   sh /root/klingel-dashboard-brume2_v4.6.2.sh
+   sh /root/klingel-dashboard-brume2_v4.6.3.sh
    ```
 3. Einrichtung öffnen: `http://<IP-der-Brume>:8083`
    → Broker, Öffner-Topics, Kamera-URL und Ort für die Außentemperatur eintragen → **Kamera mit diesen Werten testen** → **Speichern & Neustart**.

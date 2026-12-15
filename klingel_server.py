@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Klingel-Dashboard Brume 2  –  v4.6.2
+Klingel-Dashboard Brume 2  –  v4.6.3
 ====================================
 
 Laeuft auf einem GL.iNet Brume 2 (GL-MT2500, OpenWrt) im Autostart und stellt bereit:
@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 
 APP_NAME = "Klingel-Dashboard Brume 2"
-APP_VERSION = "4.6.2"
+APP_VERSION = "4.6.3"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.environ.get("KLINGEL_CONFIG") or os.path.join(BASE_DIR, "config.ini")
@@ -193,8 +193,9 @@ def build_schema():
     s += [
         _f("klingelbilder", "aktiv", "bool", True, "Beim Klingeln Bilder beider Kameras speichern",
            "egal welches Dashboard klingelt; liegen im Ordner klingelbilder/ und bleiben nach einem Neustart erhalten"),
-        _f("klingelbilder", "anzahl", "int", 10, "Anzahl gespeicherter Klingel-Ereignisse",
-           "ältere Ereignisse und ihre Bilder werden automatisch gelöscht", min=1, max=50),
+        _f("klingelbilder", "anzahl", "int", 20, "Anzahl gespeicherter Klingel-Ereignisse",
+           "ältere Ereignisse und ihre Bilder werden automatisch gelöscht; die Dashboards zeigen "
+           "unten die Bilder der primären Kamera der letzten 20", min=20, max=50),
     ]
     for n in range(1, NUM_SITES + 1):
         sec = "dashboard%d" % n
@@ -308,7 +309,7 @@ def load_config():
     if raw is None:
         save_config(cfg)
         log("CFG", "config.ini neu angelegt: %s" % CONFIG_PATH)
-    elif migrated or any(k not in cfg for k in raw) or any(fid(f) not in raw for f in SCHEMA):
+    elif migrated or problems or any(k not in cfg for k in raw) or any(fid(f) not in raw for f in SCHEMA):
         # veraltete Eintraege (z. B. klingel2/klingel3 aus v4.1) entfernen
         save_config(cfg)
         log("CFG", "Kamera-Einstellungen von Dashboard 1 als gemeinsame Kamera übernommen" if migrated
@@ -1415,6 +1416,22 @@ def snaps_public():
                 "max": int(CFG["klingelbilder.anzahl"]), "items": json.loads(json.dumps(SNAPS))}
 
 
+STRIP_N = 20            # so viele Bilder zeigt der Streifen unten im Dashboard
+
+
+def snaps_strip():
+    """Für den Bildstreifen der Dashboards: nur die primäre Kamera, die letzten 20."""
+    with SNAP_LOCK:
+        out = []
+        for e in SNAPS[:STRIP_N]:
+            c = e.get("cams", {}).get("1")
+            if c is None:
+                continue                         # Ereignis ohne primäre Kamera
+            out.append({"id": e["id"], "t": e["t"], "site": e["site"], "title": e["title"],
+                        "state": c.get("state"), "err": c.get("err", "")})
+        return {"rev": SNAP_REV[0], "items": out}
+
+
 def snaps_delete(sid=None):
     with SNAP_LOCK:
         if sid:
@@ -1689,6 +1706,7 @@ def site_client_config(n):
         "cam2": cam_cfg("kamera2")["kamera_typ"] != "aus" and bool(cam_cfg("kamera2")["kamera_url"].strip()),
         "cam2_bildmodus": cam_cfg("kamera2")["bildmodus"], "cam2_fps": cam_cfg("kamera2")["bilder_pro_sekunde"],
         "bewegung": bool(CFG["bewegung.aktiv"]) and cc["kamera_typ"] == "rtsp",
+        "strip": bool(CFG["klingelbilder.aktiv"]) and cc["kamera_typ"] != "aus" and bool(cc["kamera_url"].strip()),
         "bells": [{"id": b["id"], "name": b["name"]} for b in site_bells(n)],
     }
 
@@ -1935,6 +1953,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._ranged(DOORBELL_ENC[ext], "audio/mp4" if ext == "m4a" else "audio/mpeg")
         if p == "/snapshot.jpg":
             return self._snapshot(cam)
+        if p == "/api/klingelbilder":
+            return self._json(snaps_strip())
+        m = re.match(r"^/klingelbilder/(\d+)_1\.jpg$", p)      # nur primäre Kamera
+        if m:
+            try:
+                with open(os.path.join(SNAP_DIR, "%s_1.jpg" % m.group(1)), "rb") as fh:
+                    data = fh.read()
+            except OSError:
+                return self._send(404, "Bild nicht vorhanden")
+            return self._send(200, data, "image/jpeg", extra={"Cache-Control": "private, max-age=31536000"})
         if p == "/api/config":
             return self._json(site_client_config(n))
         if p == "/api/poll":
@@ -1944,7 +1972,7 @@ class Handler(BaseHTTPRequestHandler):
             if q.get("view") == "1":
                 cam.demand()
             return self._json({"mqtt": bool(MQTT and MQTT.connected), "bells": bells_state(n), "cam": st,
-                               "wetter": weather_public(), "boot": BOOT_ID, "t": round(time.time(), 2)})
+                               "wetter": weather_public(), "boot": BOOT_ID, "kb": SNAP_REV[0], "t": round(time.time(), 2)})
         if p in ("/api/press", "/api/release", "/mqtt/press", "/mqtt/release"):
             return self._site_post(n)
         self._send(404, "Nicht gefunden")

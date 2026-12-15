@@ -1,4 +1,4 @@
-# Klingel-Dashboard Brume 2 – v4.6.2
+# Klingel-Dashboard Brume 2 – v4.6.3
 
 Klingel-Dashboard für den **GL.iNet Brume 2 (GL-MT2500)**. Es läuft im Autostart der
 Brume und ersetzt den PC (v2.x) bzw. das RP2350-Board (v3.x):
@@ -42,15 +42,15 @@ Kommt im Browser trotzdem kein Video an, wechselt das Dashboard automatisch auf
 
 ## Installation
 
-1. Die Datei `klingel-dashboard-brume2_v4.6.2.sh` auf die Brume kopieren,
+1. Die Datei `klingel-dashboard-brume2_v4.6.3.sh` auf die Brume kopieren,
    z. B. mit WinSCP (Protokoll SCP, Benutzer `root`) nach `/root/` oder per
    ```
-   scp -O klingel-dashboard-brume2_v4.6.2.sh root@<IP-der-Brume>:/root/
+   scp -O klingel-dashboard-brume2_v4.6.3.sh root@<IP-der-Brume>:/root/
    ```
 2. Per SSH auf der Brume anmelden und starten:
    ```
    ssh root@<IP-der-Brume>
-   sh /root/klingel-dashboard-brume2_v4.6.2.sh
+   sh /root/klingel-dashboard-brume2_v4.6.3.sh
    ```
 3. Der Installer
    * installiert bei Bedarf **python3** (`opkg`),
@@ -182,14 +182,24 @@ sie werden nur als rote Rahmen im Kamerabild angezeigt.
 ## Klingel-Bilder
 
 Bei jedem Klingeln – egal ob Dashboard 1 oder 2 – speichert die Brume **je ein Bild beider
-Kameras**. Die letzten **10 Klingel-Ereignisse** bleiben erhalten, ältere werden samt Bildern
+Kameras**. Die letzten **20 Klingel-Ereignisse** bleiben erhalten, ältere werden samt Bildern
 automatisch gelöscht. Die Bilder liegen in `/root/Klingel-Dashboard/klingelbilder/` und
 überstehen Neustarts und Updates.
 
 * Anzeigen: Einrichtungsseite (Port 8083) → Karte **„Klingel-Bilder · letzte Ereignisse“**.
   Antippen vergrößert ein Bild, mit ‹ › blättert man durch alle.
 * Ein Ereignis einzeln oder alle löschen geht direkt in der Karte.
-* Ein- und ausschalten sowie die Anzahl (1–50) ebenfalls dort, danach „Speichern & Neustart“.
+* Ein- und ausschalten sowie die Anzahl (20–50) ebenfalls dort, danach „Speichern & Neustart“.
+
+**Bildstreifen im Dashboard:** Unten in beiden Dashboards zeigt ein schmaler Streifen die Bilder
+der **primären Kamera** der letzten 20 Klingel-Ereignisse (beide Klingeln, neuestes links,
+mit Datum und Uhrzeit; bei Ereignissen beider Dashboards zusätzlich der Dashboard-Titel).
+
+* Bild antippen → groß über dem Livebild, mit Datum und Uhrzeit der Aufnahme.
+* Irgendwo auf den Bildschirm tippen → wieder verkleinert, zurück zum Livebild.
+* Klingelt es, wird sofort auf das Livebild der primären Kamera gewechselt.
+* Nach 2 Minuten ohne Bedienung geht die Anzeige ebenfalls von selbst zurück zum Livebild.
+* Der Streifen erscheint nur, wenn „Klingel-Bilder“ eingeschaltet und eine Kamera eingerichtet ist.
 * Wird am selben Dashboard innerhalb von 10 s mehrmals geklingelt, zählt das als ein Ereignis.
 * Läuft eine Kamera gerade nicht (niemand schaut zu), startet die Brume sie für das Bild;
   das Bild ist dann ein paar Sekunden nach dem Klingeln entstanden.
@@ -309,6 +319,11 @@ ist. Für Ton bei gesperrtem iPad: Lautlos-Schalter aus, Seite im Vordergrund la
 ---
 
 ## Versionsverlauf
+
+* **v4.6.3** – Bildstreifen im Dashboard
+  * unten im Dashboard die Bilder der primären Kamera der letzten 20 Klingel-Ereignisse
+  * Antippen vergrößert mit Datum/Uhrzeit, Tippen auf den Bildschirm oder Klingeln = zurück zum Livebild
+  * Klingel-Bilder: Standard und Minimum jetzt 20 Ereignisse (vorhandene 10 werden automatisch 20)
 
 * **v4.6.2** – „Geister-Klingeln“ behoben
   * die Tonprüfung des Dashboards (alle 3 min und beim Aufwachen des Displays) spielte die
